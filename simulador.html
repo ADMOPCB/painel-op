@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Simulador Registrar SS</title>
+<style>
+  :root{--bg:#eef2f6;--card:#fff;--ink:#1d2327;--mut:#5b6673;--line:#d5dde7}
+  @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#11161c;--card:#1a2129;--ink:#e3e9ef;--mut:#93a1b0;--line:#2d3742}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",Arial,sans-serif}
+  .wrap{max-width:900px;margin:0 auto;padding:18px 16px 90px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+  h1{font-size:19px;margin:0 0 4px} h2{font-size:15px;margin:0 0 10px}
+  .linha{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px}
+  .campo{display:flex;flex-direction:column;gap:3px;min-width:180px;flex:1}
+  .campo>label{font-size:12.5px;color:var(--mut)}
+  input,textarea,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:5px;padding:5px 8px}
+  input:disabled{opacity:.7}
+  button{font:inherit;border:1px solid #9fb3c8;background:var(--card);color:var(--ink);border-radius:5px;padding:5px 12px;cursor:pointer}
+  button.pri{background:#0b5cad;color:#fff;border-color:#0b5cad}
+  p-dropdown{display:block;border:1px solid var(--line);border-radius:5px;padding:5px 8px;background:var(--card)}
+  .muted{color:var(--mut)}
+  .ui-growl-message{position:fixed;top:14px;right:14px;background:#1e8e3e;color:#fff;padding:10px 14px;border-radius:8px;display:none}
+  .ui-growl-message.err{background:#c62828}
+  .ui-confirmdialog{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center}
+  .ui-confirmdialog .box{background:var(--card);padding:18px;border-radius:10px;max-width:360px}
+  .aviso{background:#fff8e6;border:1px solid #f2d79b;color:#5c4400;border-radius:8px;padding:10px 12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Simulador — Registrar SS</h1>
+  <p class="muted">Imitação simplificada da tela Registrar SS, só para testar o 🗓 Agente SS. Nada aqui fala com o SISCOM nem com a planilha: dentro desta página o agente usa uma fila de teste local.</p>
+
+  <div class="card">
+    <h2>Fila de teste</h2>
+    <div class="linha">
+      <div class="campo"><label>Tipo</label><select id="tTipo"><option value="DESCARGA">Descarga</option><option value="ENVIO">Envio pelo 📤</option><option value="FILA">Fila de baixa (SS separadas por vírgula)</option></select></div>
+      <div class="campo"><label>SS</label><input id="tSS" value="12/26-018549-01"></div>
+      <div class="campo"><label>Modo (descarga)</label><select id="tModo"><option value="ENSAIO">Ensaio</option><option value="SALVAR">Salvar</option></select></div>
+      <div class="campo"><label>Equipe (envio)</label><select id="tEq"><option>Ana, Bruno</option><option>Carla, Davi</option></select></div>
+      <button class="pri" id="tAdd">Pôr na fila</button>
+    </div>
+    <p class="muted">Depois clique no favorito 🗓 Agente SS (ou em <button id="tCarregar">carregar o agente aqui</button>) e em <b>Checar agora</b>.</p>
+    <div id="tFila" class="muted"></div>
+  </div>
+
+  <div class="card" id="consulta" hidden>
+    <h2>Consultar Dados (simulação)</h2>
+    <p>Solicitação <b id="cSS"></b></p>
+    <p>Endereço: RUA SIMULADA, 10, CENTRO - LOCALIDADE SIMULADA</p>
+    <p><button id="btEnvSim">📤 Enviar SS (simulado)</button> <span class="muted">imita o quadro do favorito 📤 com duas duplas de exemplo</span></p>
+    <div id="__envSS" hidden style="border:1px solid var(--line);border-radius:8px;padding:10px"><b>📤 Enviar SS</b><div id="__envSSeq" style="display:flex;gap:8px;margin-top:8px"></div><div id="envSt" class="muted"></div></div>
+  </div>
+
+  <div class="card">
+    <h2>🧾 Baixa SISCOM (simulação)</h2>
+    <p class="muted">Imita só a aba Fila do favorito de baixa: recebe os PDFs, monta a fila e "baixa" uma por uma (a segunda dá erro de propósito).</p>
+    <p><button id="btBxSim">Abrir 🧾 Baixa SISCOM na aba Fila</button></p>
+    <div id="__bx_painel" hidden style="border:1px solid var(--line);border-radius:8px;padding:10px">
+      <div data-passo1>Cole o bloco de mensagens ou <button data-dospdfs>Montar pelos PDFs do site</button><input type="file" data-arq multiple accept="application/pdf" style="display:none"></div>
+      <div data-passo2 style="display:none"><div data-lista></div><button data-ir>▶ Começar</button> <button data-limpar>Limpar a fila</button></div>
+    </div>
+  </div>
+
+  <div class="card" id="tela">
+    <h2>Dados da Solicitação</h2>
+    <div class="linha">
+      <div class="campo" style="max-width:320px"><label>Código-SS</label>
+        <div style="display:flex;gap:6px"><input type="text" id="codigo" class="ui-inputtext" style="flex:1"><button id="lupa" class="ui-btn" title="Pesquisar">🔍</button></div></div>
+      <button id="limparCod">Limpar Código-SS</button>
+      <button id="limparTela">Limpar Tela Inteira</button>
+      <button>Exclusão SS</button>
+    </div>
+    <div class="linha">
+      <div class="campo"><label>Localidade</label><p-dropdown id="localidades"><span class="ui-dropdown-label">Selecione</span></p-dropdown></div>
+      <div class="campo"><label>Bairro</label><p-dropdown id="bairros"><span class="ui-dropdown-label">Selecione</span></p-dropdown></div>
+      <div class="campo"><label>Logradouro</label><p-dropdown id="logradouros"><span class="ui-dropdown-label">Selecione</span></p-dropdown></div>
+    </div>
+    <div class="linha">
+      <div class="campo"><label>Área Processos</label><p-dropdown id="areaProcessos"><span class="ui-dropdown-label">Selecione</span></p-dropdown></div>
+      <div class="campo"><label>Serviço Macro</label><p-dropdown id="servicosMacros"><span class="ui-dropdown-label">Selecione</span></p-dropdown></div>
+      <div class="campo"><label>Via do Contato</label><p-dropdown id="viaDosContatos"><span class="ui-dropdown-label">Selecione</span></p-dropdown></div>
+    </div>
+    <div class="linha">
+      <div class="campo"><label>Referência para localização</label><textarea id="referenciaParaLocalizacao" rows="2"></textarea></div>
+      <div class="campo"><label>Informações do Solicitante</label><textarea id="informacoesSolicitante" rows="2"></textarea></div>
+    </div>
+    <div class="linha"><button class="pri" id="salvar">Salvar</button></div>
+  </div>
+  <p class="aviso">Os dados que aparecem ao pesquisar são inventados (SIMULAÇÃO). A tela real tem mais campos; o agente só usa os que estão aqui.</p>
+</div>
+
+<div class="ui-growl-message" id="growl"></div>
+<div class="ui-confirmdialog" id="dlg"><div class="box"><p id="dlgTxt">Deseja salvar a Solicitação de Serviço?</p><button class="pri" id="dlgSim">Sim</button> <button id="dlgNao">Não</button></div></div>
+
+<script>
+(function () {
+  var $ = function (s) { return document.querySelector(s); };
+  var RE = /^\d{1,2}\/\d{2}-\d{3,}-\d{1,3}$/;
+  var IDS = ['localidades', 'bairros', 'logradouros', 'areaProcessos', 'servicosMacros', 'viaDosContatos'];
+  function rot(id, v) { $('#' + id + ' .ui-dropdown-label').textContent = v || 'Selecione'; }
+  function growl(t, err) { var g = $('#growl'); g.textContent = t; g.className = 'ui-growl-message' + (err ? ' err' : ''); g.style.display = 'block'; clearTimeout(growl.t); growl.t = setTimeout(function () { g.style.display = 'none'; }, 6000); }
+  function limparTudo() { var c = $('#codigo'); c.value = ''; c.disabled = false; IDS.forEach(function (i) { rot(i, ''); }); $('#referenciaParaLocalizacao').value = ''; $('#informacoesSolicitante').value = ''; }
+
+  $('#lupa').onclick = function () {
+    var c = $('#codigo');
+    if (!RE.test(c.value.trim())) return growl('Código-SS inválido', true);
+    var n = c.value.replace(/\D/g, '').slice(4, 10);
+    setTimeout(function () {
+      c.disabled = true;
+      rot('localidades', 'LOCALIDADE SIMULADA'); rot('bairros', 'CENTRO'); rot('logradouros', 'RUA SIMULADA ' + (+n % 50));
+      rot('areaProcessos', 'Serviços de Rede-Água'); rot('servicosMacros', '3700 - DESCARGA DE REDE (simulação)'); rot('viaDosContatos', 'Personalizado');
+      $('#referenciaParaLocalizacao').value = 'PRÓXIMO AO PONTO ' + n + ' (simulação)';
+      $('#informacoesSolicitante').value = 'DESCARGA DE REDE PROGRAMADA (simulação)';
+    }, 700);
+  };
+  $('#limparCod').onclick = function () { var c = $('#codigo'); c.value = ''; c.disabled = false; };
+  $('#limparTela').onclick = limparTudo;
+  $('#salvar').onclick = function () {
+    if ($('#codigo').value) return growl('Erro: limpe o Código-SS antes de salvar (simulação)', true);
+    if ($('#localidades .ui-dropdown-label').textContent === 'Selecione') return growl('Erro: campos obrigatórios não preenchidos', true);
+    $('#dlg').style.display = 'flex';
+  };
+  $('#dlgNao').onclick = function () { $('#dlg').style.display = 'none'; };
+  $('#dlgSim').onclick = function () {
+    $('#dlg').style.display = 'none';
+    setTimeout(function () {
+      var nova = '12/26-' + String(900000 + Math.floor(Math.random() * 99999)) + '-01';
+      var c = $('#codigo'); c.value = nova; c.disabled = true;
+      growl('Solicitação ' + nova + ' registrada com sucesso (simulação)');
+    }, 900);
+  };
+
+  /* fila de teste local: o agente usa isto em vez do espelho */
+  var fila = [], n = 0, resultados = [];
+  function desenharFila() {
+    $('#tFila').innerHTML = (fila.length ? 'Na fila: ' + fila.map(function (t) { return t['SS BASE'] + ' (' + t.MODO + ')'; }).join(', ') : 'Fila vazia.') +
+      (resultados.length ? '<br>Resultados: ' + resultados.map(function (r) { return r.resultado + (r.ssGerada ? ' → ' + r.ssGerada : '') + ' [' + r.ssBase + ']'; }).join(' · ') : '');
+  }
+  window.__AGSS_RESULTADOS = resultados;
+  window.__AGSS_MOCK = function (c) {
+    if (c.a === 'pdf') return { ok: 1, ss: c.ss, nome: c.ss.replace(/\//g, '_') + '_fotos.pdf', b64: btoa('%PDF-1.4 simulação ' + c.ss) };
+    if (c.a === 'resultadoFila') {
+      (c.itens || []).forEach(function (it) { resultados.push({ resultado: 'FILA:' + it.estado, ssBase: it.ss }); });
+      if (c.fim) resultados.push({ resultado: 'FILA FIM ' + c.resultado + ' (' + c.resumo + ')', ssBase: c.lista });
+      desenharFila(); return { ok: 1 };
+    }
+    if (c.a === 'tirarDaFila') return { ok: 1 };
+    if (c.a === 'pegar') {
+      var r = { ok: 1, proximas: fila.slice(c.espiar ? 0 : 1).map(function (t) { return Object.assign({ 'PRÓXIMA': Date.now() }, t); }) };
+      if (!c.espiar && fila.length) r.tarefa = fila.shift();
+      desenharFila(); return r;
+    }
+    if (c.a === 'resultado') { resultados.push(c); desenharFila(); return { ok: 1 }; }
+    return { ok: 1 };
+  };
+  function pôr(ss, modo, tipo, equipe) {
+    var lista = String(ss).split(/\s*,\s*/).filter(Boolean);
+    fila.push({ ID: 'SIM' + (++n), TIPO: tipo || 'DESCARGA', 'SS BASE': lista[0], LISTA: lista.join(','), MODO: tipo === 'ENVIO' || tipo === 'FILA' ? tipo : modo, EQUIPE: equipe || '', 'DESCRIÇÃO': 'teste no simulador' });
+    desenharFila();
+  }
+  $('#tAdd').onclick = function () {
+    var s = $('#tSS').value.trim();
+    if (!s.split(/\s*,\s*/).every(function (x) { return RE.test(x); })) return alert('SS inválida');
+    pôr(s, $('#tModo').value, $('#tTipo').value, $('#tEq').value);
+  };
+
+  /* 🧾 de mentira: mesma estrutura que o agente procura e o mesmo estado guardado (filaBaixa_v2) */
+  var bx = $('#__bx_painel'), bxArq = bx.querySelector('[data-arq]');
+  function bxGuardar(u) { localStorage.setItem('filaBaixa_v2', JSON.stringify(u)); }
+  function bxLer() { try { return JSON.parse(localStorage.getItem('filaBaixa_v2') || 'null'); } catch (e) { return null; } }
+  function bxDesenhar() {
+    var u = bxLer(), tem = u && u.itens && u.itens.length;
+    bx.querySelector('[data-passo1]').style.display = tem ? 'none' : '';
+    bx.querySelector('[data-passo2]').style.display = tem ? '' : 'none';
+    bx.querySelector('[data-lista]').innerHTML = tem ? u.itens.map(function (it) { return it.ss + ' — ' + (it.baixada ? 'baixada e anexada' : it.st) + (it.obs ? ' (' + it.obs + ')' : ''); }).join('<br>') : '';
+  }
+  $('#btBxSim').onclick = function () { bx.hidden = false; bxDesenhar(); };
+  bx.querySelector('[data-dospdfs]').onclick = function () { bxArq.click(); };
+  bxArq.onchange = function () {
+    var itens = [].map.call(bxArq.files, function (f) { var m = /(\d{2})_(\d{2})-(\d+)-(\d+)/.exec(f.name); return m ? { ss: m[1] + '/' + m[2] + '-' + m[3] + '-' + m[4], st: 'pend' } : null; }).filter(Boolean);
+    bxGuardar({ itens: itens, auto: true, anexar: true }); bxArq.value = ''; bxDesenhar();
+  };
+  bx.querySelector('[data-limpar]').onclick = function () { localStorage.removeItem('filaBaixa_v2'); bxDesenhar(); };
+  bx.querySelector('[data-ir]').onclick = function () {
+    var u = bxLer(), i = 0;
+    (function prox() {
+      if (!u || i >= u.itens.length) return;
+      var it = u.itens[i++];
+      if (i === 2) { it.st = 'erro'; it.obs = 'equipe ocupada (simulação)'; } else { it.st = 'ok'; it.baixada = true; it.anexada = true; }
+      bxGuardar(u); bxDesenhar(); setTimeout(prox, 1500);
+    })();
+  };
+  try { localStorage.removeItem('filaBaixa_v2'); } catch (e) {}
+
+  /* navegação de mentira: Consultar Dados x Registrar SS */
+  function ssDeDig(d) { return d.slice(0, 2) + '/' + d.slice(2, 4) + '-' + d.slice(4, 10) + '-' + d.slice(10, 12); }
+  window.__AGSS_MOCK_IR = function (caminho) {
+    var m = /consultaDados\w*\/(\d{12})/.exec(caminho);
+    if (m) {
+      setTimeout(function () {
+        $('#tela').hidden = true; $('#consulta').hidden = false; $('#__envSS').hidden = true;
+        $('#cSS').textContent = ssDeDig(m[1]); window.__AGSS_SS_ATUAL = ssDeDig(m[1]);
+      }, 500);
+    } else if (caminho !== '/') { $('#consulta').hidden = true; $('#tela').hidden = false; window.__AGSS_SS_ATUAL = ''; }
+  };
+  $('#btEnvSim').onclick = function () {
+    var eq = $('#__envSSeq'); eq.innerHTML = '';
+    ['Ana / Bruno', 'Carla / Davi', 'Teste'].forEach(function (d) {
+      var b = document.createElement('button'); b.textContent = '📲 ' + d;
+      b.onclick = function () { $('#envSt').textContent = '✅ Copiado para ' + d + ' (simulação: nada foi copiado de verdade)'; };
+      eq.appendChild(b);
+    });
+    $('#__envSS').hidden = false;
+  };
+  function carregarAgente() { if (window.__agss) return window.__agss.mostrar(); var s = document.createElement('script'); s.src = 'agente.js'; document.body.appendChild(s); }
+  $('#tCarregar').onclick = carregarAgente;
+  desenharFila();
+
+  /* teste automático: simulador.html?auto=1 */
+  if (/[?&]auto=1/.test(location.search)) {
+    try { localStorage.setItem('__agss_cfg', JSON.stringify({ min: 1, contagem: 1 })); localStorage.removeItem('__agss_log'); } catch (e) {}
+    window.Worker = undefined;
+    pôr('12/26-018549-01', 'ENSAIO');
+    pôr('12/26-018556-01', 'SALVAR');
+    pôr('12/26-018549-01', '', 'ENVIO', 'Carla, Davi');
+    pôr('12/26-018556-01', 'ENSAIO');
+    pôr('12/26-018549-01, 12/26-018556-01, 12/26-018560-01', '', 'FILA');
+    carregarAgente();
+    /* na fila: "você" abre o 🧾 na aba Fila e clica em ▶ Começar quando ela se monta */
+    setInterval(function () {
+      var e = window.__agss && window.__agss.estado;
+      if (!e || !e.fila) return;
+      if (bx.hidden) { $('#btBxSim').click(); return; }
+      var ir = bx.querySelector('[data-ir]');
+      if (bx.querySelector('[data-passo2]').style.display !== 'none' && !ir.getAttribute('data-clicado')) { ir.setAttribute('data-clicado', '1'); ir.click(); }
+    }, 2000);
+    /* no envio, "você" clica no 📤 e depois na dupla destacada */
+    setInterval(function () {
+      if ($('#consulta').hidden) return;
+      if ($('#__envSS').hidden) { $('#btEnvSim').click(); return; }
+      var d = [].filter.call(document.querySelectorAll('#__envSSeq button'), function (b) { return b.getAttribute('data-agss') === '1'; })[0];
+      if (d && !d.getAttribute('data-clicado')) { d.setAttribute('data-clicado', '1'); d.click(); }
+    }, 1500);
+  }
+})();
+</script>
+</body>
+</html>
